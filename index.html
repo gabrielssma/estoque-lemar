@@ -153,6 +153,11 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
   <h2>Estoque Uniformes</h2>
   <div class="card"><div class="top"><span id="cu"></span><select id="ou" aria-label="Ordenação"><option value="asc">Organizar por código (Crescente)</option><option value="desc">Organizar por código (Decrescente)</option></select><input id="qu" type="search" placeholder="Buscar uniforme…"></div><div class="tw" id="tu"></div></div>
 </section>
+<section id="v-editm">
+  <h2>Editar movimentação</h2>
+  <div class="card"><form id="fE2"></form>
+  <div class="hint" style="margin-top:10px">O estoque é ajustado automaticamente: o efeito da movimentação antiga é desfeito e o da nova é aplicado.</div></div>
+</section>
 <section id="v-edit">
   <h2 id="et">Editar item</h2>
   <div class="card"><form id="fX"></form>
@@ -270,7 +275,7 @@ function renderMove(){
   fillSel();
   const t=$('#qh').value.toLowerCase();
   const h=moves.filter(m=>(m.name+' '+m.who+' '+(m.colab||'')+' '+m.type).toLowerCase().includes(t)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.ts-a.ts).slice(0,150);
-  $('#hist').innerHTML=table([['Data'],['Tipo'],['Item'],['Qtd','r'],['Saldo após','r'],['Responsável'],['Colaborador'],['']],h.map(m=>`<tr><td>${br(m.date)}</td><td><span class="b ${m.type==='Entrada'?'ok':'wa'}">${m.type}</span></td><td>${esc(m.name)}</td><td class="r">${m.qty}</td><td class="r">${m.after??'—'}</td><td>${esc(m.who)}</td><td>${esc(m.colab||'—')}</td><td><button class="btn s" data-delmove="${m.id}">Excluir</button></td></tr>`),'Nenhuma movimentação registrada.');
+  $('#hist').innerHTML=table([['Data'],['Tipo'],['Item'],['Qtd','r'],['Saldo após','r'],['Responsável'],['Colaborador'],['']],h.map(m=>`<tr><td>${br(m.date)}</td><td><span class="b ${m.type==='Entrada'?'ok':'wa'}">${m.type}</span></td><td>${esc(m.name)}</td><td class="r">${m.qty}</td><td class="r">${m.after??'—'}</td><td>${esc(m.who)}</td><td>${esc(m.colab||'—')}</td><td><button class="btn s ed" data-editmove="${m.id}">Editar</button><button class="btn s" data-delmove="${m.id}">Excluir</button></td></tr>`),'Nenhuma movimentação registrada.');
 }
 function renderImp(){const c=$('#imp');if(c)c.hidden=!(db&&loaded&&!items.length&&SEED.length)}
 async function importSeed(){
@@ -284,7 +289,7 @@ function render(){renderStocks();renderMove();renderImp()}
 /* ---------- navegação ---------- */
 function show(v){
   $$('section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  const tab=v==='cadU'||v==='cadE'?'cad':v==='edit'?backTo:v;
+  const tab=v==='cadU'||v==='cadE'?'cad':v==='edit'?backTo:v==='editm'?'mov':v;
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===tab));
   window.scrollTo(0,0);
 }
@@ -296,12 +301,52 @@ document.addEventListener('click',e=>{
   const ex=e.target.closest('[data-ex]');if(ex){doExport(ex.dataset.ex);return}
   const ed=e.target.closest('[data-edit]');if(ed){openEdit(ed.dataset.edit);return}
   if(e.target.closest('[data-cancel]')){show(backTo);return}
+  if(e.target.closest('[data-cancelm]')){show('mov');return}
+  const em=e.target.closest('[data-editmove]');if(em){openEditMove(em.dataset.editmove);return}
   const dm=e.target.closest('[data-delmove]');if(dm){if(dm.dataset.c){delMove(dm.dataset.delmove);return}dm.dataset.c=1;dm.textContent='Confirmar?';setTimeout(()=>{if(dm.isConnected){delete dm.dataset.c;dm.textContent='Excluir'}},3500);return}
   const d=e.target.closest('[data-del]');if(d){
     if(d.dataset.c){removeItem(d.dataset.del);toast('Item excluído.');return}
     d.dataset.c=1;d.textContent='Confirmar?';setTimeout(()=>{if(d.isConnected){delete d.dataset.c;d.textContent='Excluir'}},3500)}
 });
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3000)}
+
+/* ---------- editar movimentação ---------- */
+let editMoveId=null;
+function openEditMove(id){
+  const m=moves.find(x=>x.id===id);if(!m)return;editMoveId=id;
+  let opts=itemOpts();
+  if(items.some(i=>i.id===m.itemId))opts=opts.replace('value="'+m.itemId+'"','value="'+m.itemId+'" selected');
+  else opts+='<option value="'+m.itemId+'" selected>'+esc(m.name)+' (item removido)</option>';
+  const sa=m.type==='Saída';
+  $('#fE2').innerHTML=`<label>Data da movimentação<input name="date" type="date" value="${esc(m.date)}" required></label>
+  <label>Tipo de movimentação<select name="type" required><option${!sa?' selected':''}>Entrada</option><option${sa?' selected':''}>Saída</option></select></label>
+  <label>Item<select name="item" required>${opts}</select></label>
+  <label>Quantidade<input name="qty" type="number" min="1" step="1" value="${m.qty}" required></label>
+  <label>Responsável pelo lançamento<input name="who" value="${esc(m.who)}" required></label>
+  <label id="lc2" ${sa?'':'hidden'}>Nome do Colaborador<input name="colab" value="${esc(m.colab||'')}"></label>
+  <div class="act"><button class="btn" type="submit">Salvar alterações</button><button class="btn g" type="button" data-cancelm="1">Cancelar</button></div>`;
+  show('editm');
+}
+$('#fE2').addEventListener('change',e=>{if(e.target.name==='type')$('#lc2').hidden=e.target.value!=='Saída'});
+$('#fE2').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,m=moves.find(x=>x.id===editMoveId);
+  if(!m||!db)return show('mov');
+  const q=Math.floor(+f.qty.value),tp=f.type.value,newId=f.item.value;
+  if(!(q>=1))return toast('Informe uma quantidade válida.');
+  const eff=(t,n)=>t==='Entrada'?n:-n,oldIt=items.find(i=>i.id===m.itemId),newIt=items.find(i=>i.id===newId),ch={};
+  if(oldIt)ch[oldIt.id]=(ch[oldIt.id]||0)-eff(m.type,m.qty);
+  if(newIt)ch[newIt.id]=(ch[newIt.id]||0)+eff(tp,q);
+  const upd=[];
+  for(const id in ch){const it=items.find(i=>i.id===id),ns=it.stock+ch[id];
+    if(ns<0)return toast('O estoque de '+full(it)+' ficaria negativo ('+ns+').');
+    if(ch[id])upd.push({...it,stock:ns})}
+  const nm={...m,date:f.date.value,type:tp,qty:q,itemId:newId,name:newIt?full(newIt):m.name,who:f.who.value.trim(),colab:tp==='Saída'?f.colab.value.trim():''};
+  if(newId!==m.itemId||tp!==m.type||q!==m.qty){const u=upd.find(x=>x.id===newId);nm.after=u?u.stock:(newIt?newIt.stock:m.after)}
+  try{
+    const b=db.batch();upd.forEach(u=>b.set(db.collection('items').doc(u.id),u));b.set(db.collection('moves').doc(m.id),nm);await b.commit();
+    toast('Movimentação atualizada!');show('mov');
+  }catch(x){toast('Erro ao salvar: '+x.message)}
+});
 
 /* ---------- excluir movimentação ---------- */
 async function delMove(id){
