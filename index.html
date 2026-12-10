@@ -353,8 +353,8 @@ let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on
 let editMoveId=null;
 const selO=(a,v,ph)=>`<option value="">${ph}</option>`+a.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('');
 function syncEM(){
-  const f=$('#fE2');if(!f.type)return;const sa=f.type.value==='Saída',op=sa&&f.setor.value&&!NOOP.includes(f.setor.value);
-  ['#lc2','#ls2','#lm2'].forEach(x=>$(x).hidden=!sa);$('#lo2').hidden=!op;
+  const f=$('#fE2');if(!f.type)return;const sa=f.type.value==='Saída',no=NOOP.includes(f.setor.value),op=sa&&!no;
+  ['#lc2','#ls2','#lm2'].forEach(x=>$(x).hidden=!sa);$('#lo2').hidden=!sa;f.oper.disabled=!op;if(!op)f.oper.value='';f.oper.options[0].text=no?'Não se aplica':'Selecione…';
   f.setor.required=sa;f.motivo.required=sa;f.oper.required=!!op;
 }
 function openEditMove(id){
@@ -565,7 +565,7 @@ $('#cats').innerHTML=optList(CATS,'Selecione…');$('#units').innerHTML=optList(
 $('#fM').date.value=today();addLine();
 $('#fM').setor.innerHTML=optList(SETORES,'Selecione…');$('#fM').motivo.innerHTML=optList(MOTIVOS,'Selecione…');$('#fM').oper.innerHTML=optList(OPERS,'Selecione…');
 $('#hfs').innerHTML=optList(SETORES,'Todos os setores');$('#hfo').innerHTML=optList(OPERS,'Todas as operações');
-function operVis(){const f=$('#fM'),v=f.type.value==='Saída'&&f.setor.value&&!NOOP.includes(f.setor.value);$('#lop').hidden=!v;f.oper.required=!!v;if(!v)f.oper.value=''}
+function operVis(){const f=$('#fM'),s=f.type.value==='Saída',no=NOOP.includes(f.setor.value);$('#lop').hidden=!s;f.oper.disabled=!s||no;f.oper.required=s&&!no;if(!s||no)f.oper.value='';f.oper.options[0].text=no?'Não se aplica':'Selecione…'}
 function tipo(){const f=$('#fM'),s=f.type.value==='Saída';['#lc','#ls','#lmo'].forEach(x=>$(x).hidden=!s);f.colab.required=s;f.setor.required=s;f.motivo.required=s;if(!s){f.colab.value='';f.setor.value='';f.motivo.value=''}operVis()}
 $('#fM').type.addEventListener('change',tipo);$('#fM').setor.addEventListener('change',operVis);tipo();
 $('#lines').addEventListener('input',updCost);$('#lines').addEventListener('change',updCost);
