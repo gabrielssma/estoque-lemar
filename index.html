@@ -74,6 +74,13 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
 #login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 #login form{display:grid;grid-template-columns:1fr;width:min(380px,100%);background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
 #login h2{margin:0 0 2px;text-align:center}#le{color:var(--er);min-height:18px;text-align:center}
+.fk{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin:14px 0}
+.fk .kpi .n{font-size:21px}.kpi .s{color:var(--mu);font-size:12px;margin-top:2px}
+.fc{margin-top:14px}
+tr.tot td{font-weight:800;border-top:2px solid var(--bd)}tr.hl td{background:var(--in);font-weight:700}
+.note{margin-top:14px;padding:10px 14px;border-radius:12px;background:var(--wab);color:var(--wa);font-size:13px;font-weight:600}
+.hf{justify-content:flex-start}
+#hsum{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -89,6 +96,7 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
   <button data-go="mov"><i class="ic" data-i="swap"></i>Movimentar Estoque</button>
   <button data-go="epi"><i class="ic" data-i="shield"></i>Estoque EPIs</button>
   <button data-go="uni"><i class="ic" data-i="shirt"></i>Estoque Uniformes</button>
+  <button data-go="fin"><i class="ic" data-i="chart"></i>Painel Financeiro</button>
   <button data-go="exp"><i class="ic" data-i="dl"></i>Exportação</button>
 </nav>
 <main>
@@ -108,6 +116,7 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
     <label>Tamanho<select name="size" required class="sz"></select></label>
     <label>Em estoque<input name="stock" type="number" min="0" step="1" value="0" required></label>
     <label>Estoque base<input name="min" type="number" min="0" step="1" value="0" required></label>
+    <label>Valor unitário (R$) <span class="hint">(opcional)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
     <div class="act"><button class="btn" type="submit">Salvar uniforme</button><button class="btn g" type="button" data-go="cad">Voltar</button></div>
   </form></div>
 </section>
@@ -123,6 +132,7 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
     <label>Número do CA <span class="hint">(quando aplicável)</span><input name="ca"></label>
     <label>Em estoque<input name="stock" type="number" min="0" step="1" value="0" required></label>
     <label>Estoque base<input name="min" type="number" min="0" step="1" value="0" required></label>
+    <label>Valor unitário (R$) <span class="hint">(opcional)</span><input name="price" type="number" min="0" step="0.01" value="0"></label>
     <div class="act"><button class="btn" type="submit">Salvar EPI</button><button class="btn g" type="button" data-go="cad">Voltar</button></div>
   </form></div>
 </section>
@@ -134,12 +144,18 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
     <label>Tipo de movimentação<select name="type" required><option>Entrada</option><option>Saída</option></select></label>
     <label>Responsável pelo lançamento<input name="who" required></label>
     <label id="lc" hidden>Nome do Colaborador<input name="colab"></label>
+    <label id="ls" hidden>Setor<select name="setor"></select></label>
+    <label id="lmo" hidden>Motivo da orientação<select name="motivo"></select></label>
+    <label id="lop" hidden>Operação<select name="oper"></select></label>
     <div class="lines" id="lines"></div>
     <div class="act"><button class="btn g" type="button" id="addl"><i class="ic" data-i="plus"></i>Adicionar item</button></div>
+    <div class="hint" id="mcost" style="grid-column:1/-1"></div>
     <div class="act"><button class="btn" type="submit">Registrar movimentação</button></div>
   </form></div>
   <div class="card" style="margin-top:14px">
     <div class="top"><h3 style="margin:0">Histórico de movimentações</h3><input id="qh" type="search" placeholder="Buscar no histórico…"></div>
+    <div class="top hf"><select id="hfs" aria-label="Filtrar por setor"></select><select id="hfo" aria-label="Filtrar por operação"></select><select id="hfk" aria-label="Filtrar por EPI ou Uniforme"><option value="">EPIs e Uniformes</option><option value="EPI">Somente EPIs</option><option value="Uniforme">Somente Uniformes</option></select></div>
+    <div class="hint" id="hsum"></div>
     <div class="tw" id="hist"></div>
   </div>
 </section>
@@ -152,6 +168,12 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
 <section id="v-uni">
   <h2>Estoque Uniformes</h2>
   <div class="card"><div class="top"><span id="cu"></span><select id="ou" aria-label="Ordenação"><option value="asc">Organizar por código (Crescente)</option><option value="desc">Organizar por código (Decrescente)</option></select><input id="qu" type="search" placeholder="Buscar uniforme…"></div><div class="tw" id="tu"></div></div>
+</section>
+<section id="v-fin">
+  <h2>Painel Financeiro</h2>
+  <div class="card"><div class="top" style="margin:0"><select id="fm" aria-label="Período"></select><span class="hint" id="fh"></span></div>
+  <div class="hint" style="margin-top:8px">Gasto = custo dos itens que saíram do estoque (quantidade × valor unitário). Entradas mostram o que entrou no estoque no período.</div></div>
+  <div id="fb"></div>
 </section>
 <section id="v-editm">
   <h2>Editar movimentação</h2>
@@ -169,6 +191,7 @@ footer{text-align:center;color:var(--mu);font-size:12px;padding:0 14px 24px}
     <div class="card"><h3><i class="ic" data-i="file"></i> Estoque total</h3><p class="hint">EPIs e Uniformes com os itens e as quantidades atuais (uma planilha para cada).</p><button class="btn" data-ex="stock"><i class="ic" data-i="dl"></i>Exportar Excel</button></div>
     <div class="card"><h3><i class="ic" data-i="swap"></i> Movimentações</h3><p class="hint">Escolha o período. Deixe em branco para exportar tudo.</p><div class="drow"><label>De<input type="date" id="xd1"></label><label>Até<input type="date" id="xd2"></label></div><button class="btn" data-ex="moves"><i class="ic" data-i="dl"></i>Exportar Excel</button></div>
     <div class="card"><h3><i class="ic" data-i="cart"></i> Recomendação de compra</h3><p class="hint">Itens em atenção (abaixo de 50% do EST BASE) e a quantidade necessária para atingir o estoque base.</p><button class="btn" data-ex="buy"><i class="ic" data-i="dl"></i>Exportar Excel</button></div>
+    <div class="card"><h3><i class="ic" data-i="chart"></i> Painel financeiro</h3><p class="hint">Gasto por motivo, setor, operação, entradas e saídas, itens mais saídos e resumo mês a mês. Escolha o período.</p><div class="drow" style="grid-template-columns:1fr"><label>Período<select id="xfm"></select></label></div><button class="btn" data-ex="fin"><i class="ic" data-i="dl"></i>Exportar Excel</button></div>
     <div class="card" id="imp" hidden><h3><i class="ic" data-i="plus"></i> Importar itens iniciais</h3><p class="hint">Carrega os 127 itens da planilha enviada (cadastro, estoque atual e EST BASE). Só aparece enquanto o sistema estiver sem itens.</p><button class="btn" id="impb" type="button">Importar 127 itens</button></div>
   </div>
 </section>
@@ -197,6 +220,16 @@ let loaded=false;
 const SIZES=['P','M','G','GG','XG','XGG','XGG1','XGG2','XGG3','XGG4'];
 const CATS=['Proteção para cabeça','Proteção respiratória','Proteção auditiva','Proteção para as mãos','Proteção para os pés','Trabalho em altura','Outros'];
 const UNITS=['Unidade','Par','Caixa','Pacote','Rolo','Litro'];
+const SETORES=['MOTORISTA','OFICINA','POSTO','PÁTIO','ADM'],MOTIVOS=['ADMISSÃO','TROCA'],OPERS=['OSASCO','CAJAMAR','EMBU','ITUPEVA'],NOOP=['MOTORISTA','OFICINA'];
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const mLabel=k=>{const p=String(k).split('-');return MESES[+p[1]-1]+'/'+p[0]};
+const brl=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const r2=v=>Math.round((+v||0)*100)/100;
+const itOf=m=>items.find(i=>i.id===m.itemId);
+const mKind=m=>m.kind||(itOf(m)||{}).kind||'';
+const mUnit=m=>m.unit>0?+m.unit:(+(itOf(m)||{}).price||0);
+const mCost=m=>(+m.qty||0)*mUnit(m);
+const PV=i=>i.price>0?brl(i.price):'—';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -207,7 +240,7 @@ const br=d=>String(d||'').split('-').reverse().join('/');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const full=i=>i.name+(i.size?' ('+i.size+')':'');
 let items=[],moves=[],db=null,editId=null,backTo='epi';
-const P={grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',plus:'<path d="M12 5v14M5 12h14"/>',swap:'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',shield:'<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3z"/>',shirt:'<path d="M8 3 3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',dl:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',alert:'<path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.01"/>',trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12h11l2-8H6"/>',out:'<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',file:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5zM14 3v5h5M9 13h6M9 17h6"/>'};
+const P={chart:'<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',plus:'<path d="M12 5v14M5 12h14"/>',swap:'<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',shield:'<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3z"/>',shirt:'<path d="M8 3 3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',dl:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',alert:'<path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.01"/>',trend:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12h11l2-8H6"/>',out:'<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/>',file:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5zM14 3v5h5M9 13h6M9 17h6"/>'};
 const ICON=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
 const icons=(r=document)=>r.querySelectorAll('[data-i]').forEach(e=>{if(!e.firstChild)e.innerHTML=ICON(e.dataset.i)});
 const mq=matchMedia('(prefers-color-scheme: dark)');
@@ -257,10 +290,10 @@ function stockTable(kind,q,cols){
   return[table(head,rows,'Nenhum item cadastrado.'),list];
 }
 function renderStocks(){
-  const E=stockTable('EPI',$('#qe').value,[['Código',i=>esc(i.code)],['Nome',i=>esc(i.name)],['Categoria',i=>esc(i.cat)],['Unidade',i=>esc(i.unit)],['Tam.',i=>esc(i.size||'—')],['CA',i=>esc(i.ca||'—')],['Em estoque',i=>'<b>'+i.stock+'</b>','r'],['EST BASE',i=>i.min,'r']]);
+  const E=stockTable('EPI',$('#qe').value,[['Código',i=>esc(i.code)],['Nome',i=>esc(i.name)],['Categoria',i=>esc(i.cat)],['Unidade',i=>esc(i.unit)],['Tam.',i=>esc(i.size||'—')],['CA',i=>esc(i.ca||'—')],['Valor unit.',PV,'r'],['Em estoque',i=>'<b>'+i.stock+'</b>','r'],['EST BASE',i=>i.min,'r']]);
   $('#te').innerHTML=E[0];const le=items.filter(i=>i.kind==='EPI'&&isAt(i)).length;
   $('#ce').innerHTML=`<b>${items.filter(i=>i.kind==='EPI').length}</b> EPIs cadastrados`+(le?` · <span class="b wa"><span class="ic">${ICON('alert')}</span> ${le} em atenção</span>`:'');
-  const U=stockTable('Uniforme',$('#qu').value,[['Código',i=>esc(i.code)],['Nome',i=>esc(i.name)],['Tamanho',i=>esc(i.size)],['Em estoque',i=>'<b>'+i.stock+'</b>','r'],['EST BASE',i=>i.min,'r']]);
+  const U=stockTable('Uniforme',$('#qu').value,[['Código',i=>esc(i.code)],['Nome',i=>esc(i.name)],['Tamanho',i=>esc(i.size)],['Valor unit.',PV,'r'],['Em estoque',i=>'<b>'+i.stock+'</b>','r'],['EST BASE',i=>i.min,'r']]);
   $('#tu').innerHTML=U[0];const lu=items.filter(i=>i.kind==='Uniforme'&&isAt(i)).length;
   $('#cu').innerHTML=`<b>${items.filter(i=>i.kind==='Uniforme').length}</b> uniformes cadastrados`+(lu?` · <span class="b wa"><span class="ic">${ICON('alert')}</span> ${lu} em atenção</span>`:'');
 }
@@ -271,11 +304,16 @@ function itemOpts(){
 function fillSel(){const o=itemOpts();$$('#lines .mi').forEach(x=>{const v=x.value;x.innerHTML=o;x.value=v})}
 function syncRm(){const n=$$('#lines .ln').length;$$('#lines .rl').forEach(b=>b.hidden=n<2)}
 function addLine(){const d=document.createElement('div');d.className='ln';d.innerHTML='<label>Item<select class="mi" required></select></label><label>Quantidade<input class="mq" type="number" min="1" step="1" required></label><button type="button" class="btn s rl" title="Remover item" aria-label="Remover item"><i class="ic" data-i="x"></i></button>';$('#lines').appendChild(d);icons(d);fillSel();syncRm()}
+let hLim=150;
+function updCost(){const el=$('#mcost');if(!el)return;let c=0,miss=0;$$('#lines .ln').forEach(l=>{const it=items.find(i=>i.id===l.querySelector('.mi').value),q=+l.querySelector('.mq').value||0;if(it){c+=q*(+it.price||0);if(q&&!(it.price>0))miss++}});el.innerHTML='Custo estimado desta movimentação: <b>'+brl(c)+'</b>'+(miss?' · '+miss+' item(ns) sem valor unitário cadastrado':'')}
 function renderMove(){
-  fillSel();
-  const t=$('#qh').value.toLowerCase();
-  const h=moves.filter(m=>(m.name+' '+m.who+' '+(m.colab||'')+' '+m.type).toLowerCase().includes(t)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.ts-a.ts).slice(0,150);
-  $('#hist').innerHTML=table([['Data'],['Tipo'],['Item'],['Qtd','r'],['Saldo após','r'],['Responsável'],['Colaborador'],['']],h.map(m=>`<tr><td>${br(m.date)}</td><td><span class="b ${m.type==='Entrada'?'ok':'wa'}">${m.type}</span></td><td>${esc(m.name)}</td><td class="r">${m.qty}</td><td class="r">${m.after??'—'}</td><td>${esc(m.who)}</td><td>${esc(m.colab||'—')}</td><td><button class="btn s ed" data-editmove="${m.id}">Editar</button><button class="btn s" data-delmove="${m.id}">Excluir</button></td></tr>`),'Nenhuma movimentação registrada.');
+  fillSel();updCost();
+  const t=$('#qh').value.toLowerCase(),fs=$('#hfs').value,fo=$('#hfo').value,fk=$('#hfk').value;
+  const all=moves.filter(m=>(!fs||m.setor===fs)&&(!fo||m.oper===fo)&&(!fk||mKind(m)===fk)&&[m.name,m.who,m.colab,m.type,m.setor,m.motivo,m.oper].map(x=>x||'').join(' ').toLowerCase().includes(t)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.ts-a.ts);
+  const h=all.slice(0,hLim);
+  const sm=l=>l.reduce((o,m)=>({q:o.q+(+m.qty||0),c:o.c+mCost(m)}),{q:0,c:0}),en=sm(all.filter(m=>m.type==='Entrada')),sa=sm(all.filter(m=>m.type==='Saída'));
+  $('#hsum').innerHTML=all.length?`<b>${all.length}</b> movimentações · Entradas: <b>${en.q}</b> un (${brl(en.c)}) · Saídas: <b>${sa.q}</b> un (${brl(sa.c)})`:'';
+  $('#hist').innerHTML=table([['Data'],['Tipo'],['Categoria'],['Item'],['Qtd','r'],['Saldo após','r'],['Setor'],['Motivo'],['Operação'],['Valor unit.','r'],['Custo','r'],['Responsável'],['Colaborador'],['']],h.map(m=>`<tr><td>${br(m.date)}</td><td><span class="b ${m.type==='Entrada'?'ok':'wa'}">${m.type}</span></td><td>${esc(mKind(m)||'—')}</td><td>${esc(m.name)}</td><td class="r">${m.qty}</td><td class="r">${m.after??'—'}</td><td>${esc(m.setor||'—')}</td><td>${esc(m.motivo||'—')}</td><td>${esc(m.oper||'—')}</td><td class="r">${mUnit(m)>0?brl(mUnit(m)):'—'}</td><td class="r"><b>${mCost(m)>0?brl(mCost(m)):'—'}</b></td><td>${esc(m.who)}</td><td>${esc(m.colab||'—')}</td><td><button class="btn s ed" data-editmove="${m.id}">Editar</button><button class="btn s" data-delmove="${m.id}">Excluir</button></td></tr>`),'Nenhuma movimentação encontrada.')+(all.length>h.length?`<button class="btn g more" id="hmore" type="button">Mostrar mais (${all.length-h.length} restantes)</button>`:'');
 }
 function renderImp(){const c=$('#imp');if(c)c.hidden=!(db&&loaded&&!items.length&&SEED.length)}
 async function importSeed(){
@@ -284,7 +322,7 @@ async function importSeed(){
   SEED.forEach(r=>{const[kind,code,name,cat,unit,size,ca,stock,min]=r,id='seed_'+kind+'_'+code,o={id,kind,code,name,size:size||'',stock,min};if(kind==='EPI'){o.cat=cat;o.unit=unit;o.ca=ca||''}b.set(db.collection('items').doc(id),o)});
   try{await b.commit();toast('Itens importados com sucesso!')}catch(e){toast('Erro ao importar: '+e.message)}
 }
-function render(){renderStocks();renderMove();renderImp()}
+function render(){renderStocks();renderMove();renderFin();renderImp()}
 
 /* ---------- navegação ---------- */
 function show(v){
@@ -297,7 +335,8 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){show(g.dataset.go);return}
   if(e.target.closest('#impb')){importSeed();return}
   if(e.target.closest('#addl')){addLine();return}
-  const rl=e.target.closest('.rl');if(rl){rl.closest('.ln').remove();syncRm();return}
+  if(e.target.closest('#hmore')){hLim+=150;renderMove();return}
+  const rl=e.target.closest('.rl');if(rl){rl.closest('.ln').remove();syncRm();updCost();return}
   const ex=e.target.closest('[data-ex]');if(ex){doExport(ex.dataset.ex);return}
   const ed=e.target.closest('[data-edit]');if(ed){openEdit(ed.dataset.edit);return}
   if(e.target.closest('[data-cancel]')){show(backTo);return}
@@ -312,6 +351,12 @@ let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on
 
 /* ---------- editar movimentação ---------- */
 let editMoveId=null;
+const selO=(a,v,ph)=>`<option value="">${ph}</option>`+a.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('');
+function syncEM(){
+  const f=$('#fE2');if(!f.type)return;const sa=f.type.value==='Saída',op=sa&&f.setor.value&&!NOOP.includes(f.setor.value);
+  ['#lc2','#ls2','#lm2'].forEach(x=>$(x).hidden=!sa);$('#lo2').hidden=!op;
+  f.setor.required=sa;f.motivo.required=sa;f.oper.required=!!op;
+}
 function openEditMove(id){
   const m=moves.find(x=>x.id===id);if(!m)return;editMoveId=id;
   let opts=itemOpts();
@@ -324,15 +369,19 @@ function openEditMove(id){
   <label>Quantidade<input name="qty" type="number" min="1" step="1" value="${m.qty}" required></label>
   <label>Responsável pelo lançamento<input name="who" value="${esc(m.who)}" required></label>
   <label id="lc2" ${sa?'':'hidden'}>Nome do Colaborador<input name="colab" value="${esc(m.colab||'')}"></label>
+  <label id="ls2" hidden>Setor<select name="setor">${selO(SETORES,m.setor,'Selecione…')}</select></label>
+  <label id="lm2" hidden>Motivo da orientação<select name="motivo">${selO(MOTIVOS,m.motivo,'Selecione…')}</select></label>
+  <label id="lo2" hidden>Operação<select name="oper">${selO(OPERS,m.oper,'Selecione…')}</select></label>
   <div class="act"><button class="btn" type="submit">Salvar alterações</button><button class="btn g" type="button" data-cancelm="1">Cancelar</button></div>`;
-  show('editm');
+  syncEM();show('editm');
 }
-$('#fE2').addEventListener('change',e=>{if(e.target.name==='type')$('#lc2').hidden=e.target.value!=='Saída'});
+$('#fE2').addEventListener('change',syncEM);
 $('#fE2').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,m=moves.find(x=>x.id===editMoveId);
   if(!m||!db)return show('mov');
-  const q=Math.floor(+f.qty.value),tp=f.type.value,newId=f.item.value;
+  const q=Math.floor(+f.qty.value),tp=f.type.value,newId=f.item.value,sa=tp==='Saída';
   if(!(q>=1))return toast('Informe uma quantidade válida.');
+  if(sa){if(!f.setor.value)return toast('Selecione o setor.');if(!f.motivo.value)return toast('Selecione o motivo da orientação.');if(!NOOP.includes(f.setor.value)&&!f.oper.value)return toast('Selecione a operação.')}
   const eff=(t,n)=>t==='Entrada'?n:-n,oldIt=items.find(i=>i.id===m.itemId),newIt=items.find(i=>i.id===newId),ch={};
   if(oldIt)ch[oldIt.id]=(ch[oldIt.id]||0)-eff(m.type,m.qty);
   if(newIt)ch[newIt.id]=(ch[newIt.id]||0)+eff(tp,q);
@@ -340,13 +389,99 @@ $('#fE2').addEventListener('submit',async e=>{
   for(const id in ch){const it=items.find(i=>i.id===id),ns=it.stock+ch[id];
     if(ns<0)return toast('O estoque de '+full(it)+' ficaria negativo ('+ns+').');
     if(ch[id])upd.push({...it,stock:ns})}
-  const nm={...m,date:f.date.value,type:tp,qty:q,itemId:newId,name:newIt?full(newIt):m.name,who:f.who.value.trim(),colab:tp==='Saída'?f.colab.value.trim():''};
+  const unit=newIt?(newId!==m.itemId?(+newIt.price||0):(m.unit>0?+m.unit:(+newIt.price||0))):(+m.unit||0);
+  const nm={...m,date:f.date.value,type:tp,qty:q,itemId:newId,name:newIt?full(newIt):m.name,who:f.who.value.trim(),colab:sa?f.colab.value.trim():'',kind:newIt?newIt.kind:(m.kind||''),unit,setor:sa?f.setor.value:'',motivo:sa?f.motivo.value:'',oper:sa&&!NOOP.includes(f.setor.value)?f.oper.value:''};
   if(newId!==m.itemId||tp!==m.type||q!==m.qty){const u=upd.find(x=>x.id===newId);nm.after=u?u.stock:(newIt?newIt.stock:m.after)}
   try{
     const b=db.batch();upd.forEach(u=>b.set(db.collection('items').doc(u.id),u));b.set(db.collection('moves').doc(m.id),nm);await b.commit();
     toast('Movimentação atualizada!');show('mov');
   }catch(x){toast('Erro ao salvar: '+x.message)}
 });
+
+/* ---------- financeiro ---------- */
+const cell=()=>({EPI:{q:0,c:0},Uniforme:{q:0,c:0},q:0,c:0});
+function addC(o,k,m){const c=o[k]||(o[k]=cell()),kd=mKind(m),q=+m.qty||0,v=mCost(m);if(c[kd]){c[kd].q+=q;c[kd].c+=v}c.q+=q;c.c+=v}
+const mKeys=()=>[...new Set(moves.map(m=>String(m.date||'').slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)))].sort().reverse();
+function finAgg(key){
+  const g={ent:{},sai:{},motivo:{},setor:{},oper:{},top:{EPI:{},Uniforme:{}},nm:0,np:0};
+  moves.forEach(m=>{
+    if(key!=='all'&&String(m.date).slice(0,7)!==key)return;
+    g.nm++;if(!(mUnit(m)>0))g.np++;
+    if(m.type==='Entrada'){addC(g.ent,'t',m);return}
+    addC(g.sai,'t',m);
+    addC(g.motivo,m.motivo||'Não informado',m);
+    addC(g.setor,m.setor||'Não informado',m);
+    addC(g.oper,m.setor?(NOOP.includes(m.setor)?'Sem operação (Motorista/Oficina)':(m.oper||'Não informado')):'Não informado',m);
+    const kd=mKind(m);
+    if(g.top[kd]){const t=g.top[kd],id=m.itemId||m.name,x=t[id]||(t[id]={name:m.name,q:0,c:0});x.q+=+m.qty||0;x.c+=mCost(m)}
+  });
+  g.ent=g.ent.t||cell();g.sai=g.sai.t||cell();
+  g.topL={};for(const k in g.top)g.topL[k]=Object.values(g.top[k]).sort((a,b)=>b.q-a.q||b.c-a.c);
+  return g;
+}
+const gRows=(obj,order)=>order.map(k=>[k,obj[k]||cell()]).concat(Object.keys(obj).filter(k=>!order.includes(k)).map(k=>[k,obj[k]]));
+const mrow=(l,c)=>[l,c.EPI.q,r2(c.EPI.c),c.Uniforme.q,r2(c.Uniforme.c),c.q,r2(c.c)];
+function matHtml(first,rows,tot){
+  const f=(l,c,cls)=>`<tr class="${cls||''}"><td>${esc(l)}</td><td class="r">${c.EPI.q}</td><td class="r">${brl(c.EPI.c)}</td><td class="r">${c.Uniforme.q}</td><td class="r">${brl(c.Uniforme.c)}</td><td class="r"><b>${c.q}</b></td><td class="r"><b>${brl(c.c)}</b></td></tr>`;
+  return table([[first],['EPIs (qtd)','r'],['EPIs (R$)','r'],['Uniformes (qtd)','r'],['Uniformes (R$)','r'],['Total (qtd)','r'],['Total (R$)','r']],rows.map(r=>f(r[0],r[1],r[0]==='OFICINA'?'hl':'')).concat(tot?[f('Total',tot,'tot')]:[]),'Sem dados.');
+}
+function topHtml(arr){
+  const a=arr.slice(0,10);if(!a.length)return '<div class="empty">Nenhuma saída no período.</div>';
+  const mx=a[0].q||1;
+  return a.map(x=>`<div class="bar" title="${esc(x.name)}"><span class="t">${esc(x.name)}</span><i style="width:${Math.max(4,Math.round(x.q/mx*30))}%"></i><em>${x.q} un${x.c>0?' · '+brl(x.c):''}</em></div>`).join('');
+}
+function monthRows(keys){
+  return keys.map(k=>{const g=finAgg(k),G=o=>o||cell();return[k,g.ent,g.sai,g.sai.EPI,g.sai.Uniforme,G(g.motivo['ADMISSÃO']),G(g.motivo['TROCA']),G(g.setor['OFICINA'])]});
+}
+function renderFin(){
+  const keys=mKeys(),sig=keys.join(',');
+  const fill=(sel,def,allLbl)=>{
+    if(sel.dataset.k!==sig){const p=sel.value;sel.dataset.k=sig;sel.innerHTML=keys.map(k=>`<option value="${k}">${mLabel(k)}</option>`).join('')+`<option value="all">${allLbl}</option>`;sel.value=(p&&(p==='all'||keys.includes(p)))?p:def}
+  };
+  fill($('#fm'),keys[0]||'all','Todos os períodos');fill($('#xfm'),'all','Todos os meses (geral + uma aba por mês)');
+  const key=$('#fm').value||'all',g=finAgg(key),G=(o,k)=>o[k]||cell();
+  $('#fh').textContent=key==='all'?'Somando todos os meses':mLabel(key);
+  if(!moves.length){$('#fb').innerHTML='<div class="card fc empty">Nenhuma movimentação registrada ainda. Registre entradas e saídas para ver o painel.</div>';return}
+  const kp=(l,c)=>`<div class="card kpi"><div class="n">${brl(c.c)}</div><div class="l">${l}</div><div class="s">${c.q} un.</div></div>`;
+  const ms=monthRows(keys),tt=finAgg('all');
+  const mt=ms.map(r=>`<tr class="${r[0]===key?'hl':''}"><td>${mLabel(r[0])}</td><td class="r">${r[1].q}</td><td class="r">${brl(r[1].c)}</td><td class="r">${r[2].q}</td><td class="r"><b>${brl(r[2].c)}</b></td><td class="r">${brl(r[3].c)}</td><td class="r">${brl(r[4].c)}</td><td class="r">${brl(r[5].c)}</td><td class="r">${brl(r[6].c)}</td><td class="r">${brl(r[7].c)}</td></tr>`);
+  mt.push(`<tr class="tot"><td>Total</td><td class="r">${tt.ent.q}</td><td class="r">${brl(tt.ent.c)}</td><td class="r">${tt.sai.q}</td><td class="r">${brl(tt.sai.c)}</td><td class="r">${brl(tt.sai.EPI.c)}</td><td class="r">${brl(tt.sai.Uniforme.c)}</td><td class="r">${brl(G(tt.motivo,'ADMISSÃO').c)}</td><td class="r">${brl(G(tt.motivo,'TROCA').c)}</td><td class="r">${brl(G(tt.setor,'OFICINA').c)}</td></tr>`);
+  $('#fb').innerHTML=
+   (g.np?`<div class="note">${g.np} movimentação(ões) usam itens sem valor unitário e entram com custo R$ 0,00. Cadastre o valor em Estoque → Editar.</div>`:'')+
+   `<div class="fk">${kp('Gasto total (saídas)',g.sai)}${kp('Gasto em EPIs',g.sai.EPI)}${kp('Gasto em Uniformes',g.sai.Uniforme)}${kp('Por admissão',G(g.motivo,'ADMISSÃO'))}${kp('Por troca',G(g.motivo,'TROCA'))}${kp('Oficina',G(g.setor,'OFICINA'))}${kp('Entrou no estoque',g.ent)}</div>`+
+   `<div class="card fc"><h3>Gasto por motivo (saídas)</h3><div class="tw">${matHtml('Motivo',gRows(g.motivo,MOTIVOS),g.sai)}</div></div>`+
+   `<div class="card fc"><h3>Gasto por setor (saídas)</h3><div class="tw">${matHtml('Setor',gRows(g.setor,SETORES),g.sai)}</div></div>`+
+   `<div class="card fc"><h3>Custo por operação (saídas)</h3><div class="tw">${matHtml('Operação',gRows(g.oper,OPERS),g.sai)}</div></div>`+
+   `<div class="card fc"><h3>O que entrou e o que saiu</h3><div class="tw">${matHtml('Movimento',[['Entradas',g.ent],['Saídas',g.sai]],null)}</div></div>`+
+   `<div class="grid fc"><div class="card"><h3>Itens que mais saem — EPIs</h3>${topHtml(g.topL.EPI)}</div><div class="card"><h3>Itens que mais saem — Uniformes</h3>${topHtml(g.topL.Uniforme)}</div></div>`+
+   `<div class="card fc"><h3>Resumo mês a mês</h3><div class="tw">${table([['Mês'],['Entradas (qtd)','r'],['Entradas (R$)','r'],['Saídas (qtd)','r'],['Saídas (R$)','r'],['EPIs (R$)','r'],['Uniformes (R$)','r'],['Admissão (R$)','r'],['Troca (R$)','r'],['Oficina (R$)','r']],mt,'Sem dados.')}</div></div>`;
+}
+function finRows(key){
+  const g=finAgg(key),R=[],P7=r=>{r=r.slice();while(r.length<7)r.push('');return r},t=x=>R.push(P7([x])),bl=()=>R.push(P7([]));
+  const H=f=>P7([f,'EPIs (qtd)','EPIs (R$)','Uniformes (qtd)','Uniformes (R$)','Total (qtd)','Total (R$)']);
+  const blk=(title,first,rows,tot)=>{t(title);R.push(H(first));rows.forEach(r=>R.push(mrow(r[0],r[1])));if(tot)R.push(mrow('Total',tot));bl()};
+  t('PAINEL FINANCEIRO — '+(key==='all'?'Todos os períodos':mLabel(key)));bl();
+  const G=(o,k)=>o[k]||cell();
+  blk('RESUMO','Indicador',[['Gasto total (saídas)',g.sai],['Por admissão',G(g.motivo,'ADMISSÃO')],['Por troca',G(g.motivo,'TROCA')],['Oficina',G(g.setor,'OFICINA')],['Entrou no estoque',g.ent]]);
+  blk('GASTO POR MOTIVO (SAÍDAS)','Motivo',gRows(g.motivo,MOTIVOS),g.sai);
+  blk('GASTO POR SETOR (SAÍDAS)','Setor',gRows(g.setor,SETORES),g.sai);
+  blk('CUSTO POR OPERAÇÃO (SAÍDAS)','Operação',gRows(g.oper,OPERS),g.sai);
+  blk('O QUE ENTROU E O QUE SAIU','Movimento',[['Entradas',g.ent],['Saídas',g.sai]]);
+  [['EPI','ITENS QUE MAIS SAEM — EPIs'],['Uniforme','ITENS QUE MAIS SAEM — UNIFORMES']].forEach(([k,ti])=>{
+    t(ti);R.push(P7(['Item','Qtd','Custo (R$)']));
+    const a=g.topL[k].slice(0,20);if(!a.length)R.push(P7(['Nenhuma saída no período.']));
+    a.forEach(x=>R.push(P7([x.name,x.q,r2(x.c)])));bl();
+  });
+  return R;
+}
+function doFinExport(){
+  const key=$('#xfm').value||'all',keys=mKeys();
+  if(!moves.length)return toast('Não há movimentações registradas.');
+  const sh=k=>k.slice(5)+'-'+k.slice(0,4);
+  const mr=[['Mês','Entradas (qtd)','Entradas (R$)','Saídas (qtd)','Saídas (R$)','EPIs - saídas (R$)','Uniformes - saídas (R$)','Admissão (R$)','Troca (R$)','Oficina (R$)'],...monthRows(keys.slice().sort()).map(r=>[mLabel(r[0]),r[1].q,r2(r[1].c),r[2].q,r2(r[2].c),r2(r[3].c),r2(r[4].c),r2(r[5].c),r2(r[6].c),r2(r[7].c)])];
+  const sheets=key==='all'?[['Painel geral',finRows('all')],['Resumo mensal',mr],...keys.slice().sort().map(k=>[sh(k),finRows(k)])]:[[sh(key),finRows(key)],['Resumo mensal',mr]];
+  saveX('painel_financeiro_'+(key==='all'?'geral':key)+'_'+today(),sheets);
+}
 
 /* ---------- excluir movimentação ---------- */
 async function delMove(id){
@@ -383,17 +518,19 @@ function doExport(k){
   if(k==='stock'){
     const E=items.filter(i=>i.kind==='EPI').sort(by),U=items.filter(i=>i.kind==='Uniforme').sort(by);
     if(!E.length&&!U.length)return toast('Não há itens cadastrados.');
-    saveX('estoque_total_'+d,[['EPIs',[['Código','Nome do item','Categoria','Unidade','Tamanho','Nº CA','Em estoque','EST BASE','Situação'],...E.map(i=>[i.code,i.name,i.cat,i.unit,i.size||'',i.ca||'',i.stock,i.min,sit(i)])]],['Uniformes',[['Código','Nome do item','Tamanho','Em estoque','EST BASE','Situação'],...U.map(i=>[i.code,i.name,i.size,i.stock,i.min,sit(i)])]]]);
+    saveX('estoque_total_'+d,[['EPIs',[['Código','Nome do item','Categoria','Unidade','Tamanho','Nº CA','Em estoque','EST BASE','Situação','Valor unitário (R$)','Valor em estoque (R$)'],...E.map(i=>[i.code,i.name,i.cat,i.unit,i.size||'',i.ca||'',i.stock,i.min,sit(i),r2(i.price),r2((+i.price||0)*i.stock)])]],['Uniformes',[['Código','Nome do item','Tamanho','Em estoque','EST BASE','Situação','Valor unitário (R$)','Valor em estoque (R$)'],...U.map(i=>[i.code,i.name,i.size,i.stock,i.min,sit(i),r2(i.price),r2((+i.price||0)*i.stock)])]]]);
   }else if(k==='moves'){
     const a=$('#xd1').value,b=$('#xd2').value;
     if(a&&b&&a>b)return toast('A data inicial é maior que a final.');
     const L=moves.filter(m=>(!a||m.date>=a)&&(!b||m.date<=b)).sort((x,y)=>String(x.date).localeCompare(String(y.date))||x.ts-y.ts);
     if(!L.length)return toast('Nenhuma movimentação no período.');
-    saveX('movimentacoes_'+(a||'inicio')+'_a_'+(b||d),[['Movimentações',[['Data','Tipo','Item','Quantidade','Saldo após','Responsável','Colaborador'],...L.map(m=>[br(m.date),m.type,m.name,m.qty,m.after??'',m.who,m.colab||''])]]]);
+    saveX('movimentacoes_'+(a||'inicio')+'_a_'+(b||d),[['Movimentações',[['Data','Tipo','Categoria','Item','Quantidade','Saldo após','Setor','Motivo da orientação','Operação','Valor unitário (R$)','Custo (R$)','Responsável','Colaborador'],...L.map(m=>[br(m.date),m.type,mKind(m),m.name,m.qty,m.after??'',m.setor||'',m.motivo||'',m.oper||'',r2(mUnit(m)),r2(mCost(m)),m.who,m.colab||''])]]]);
+  }else if(k==='fin'){
+    doFinExport();
   }else{
     const L=items.filter(isAt).sort((x,y)=>(y.min-y.stock)-(x.min-x.stock));
     if(!L.length)return toast('Nenhum item em atenção no momento.');
-    saveX('recomendacao_de_compra_'+d,[['Compra',[['Código','Nome do item','Tipo','Tamanho','Em estoque','EST BASE','Quantidade a comprar'],...L.map(i=>[i.code,i.name,i.kind,i.size||'',i.stock,i.min,i.min-i.stock])]]]);
+    saveX('recomendacao_de_compra_'+d,[['Compra',[['Código','Nome do item','Tipo','Tamanho','Em estoque','EST BASE','Quantidade a comprar','Valor unitário (R$)','Custo estimado (R$)'],...L.map(i=>[i.code,i.name,i.kind,i.size||'',i.stock,i.min,i.min-i.stock,r2(i.price),r2((+i.price||0)*(i.min-i.stock))])]]]);
   }
 }
 
@@ -406,7 +543,7 @@ function openEdit(id){
   $('#et').textContent='Editar '+(epi?'EPI':'Uniforme');
   $('#fX').innerHTML=inp('Código do item','code',i.code,'required')+inp('Nome do item','name',i.name,'required')
    +(epi?sel('Categoria do EPI','cat',CATS,i.cat)+sel('Unidade de medida','unit',UNITS,i.unit)+sel('Tamanho (quando aplicável)','size',SIZES,i.size,'— Não se aplica —')+inp('Número do CA (quando aplicável)','ca',i.ca):sel('Tamanho','size',SIZES,i.size))
-   +inp('Em estoque','stock',i.stock,'type="number" min="0" step="1" required')+inp('Estoque base','min',i.min,'type="number" min="0" step="1" required')
+   +inp('Em estoque','stock',i.stock,'type="number" min="0" step="1" required')+inp('Estoque base','min',i.min,'type="number" min="0" step="1" required')+inp('Valor unitário (R$)','price',i.price||0,'type="number" min="0" step="0.01"')+'<label style="flex-direction:row;align-items:center;gap:8px;grid-column:1/-1"><input type="checkbox" name="pall" style="width:auto"> Aplicar este valor a todos os itens com o mesmo nome (todos os tamanhos)</label>'
    +'<div class="act"><button class="btn" type="submit">Salvar alterações</button><button class="btn g" type="button" data-cancel="1">Cancelar</button></div>';
   show('edit');
 }
@@ -414,9 +551,11 @@ $('#fX').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,i=items.find(x=>x.id===editId);if(!i)return show(backTo);
   const code=f.code.value.trim();
   if(items.some(x=>x.id!==i.id&&x.kind===i.kind&&x.code.toLowerCase()===code.toLowerCase()&&(x.size||'')===(f.size.value||'')))return toast('Já existe item com esse código e tamanho.');
-  const n={...i,code,name:f.name.value.trim(),size:f.size.value,stock:+f.stock.value,min:+f.min.value};
+  const n={...i,code,name:f.name.value.trim(),size:f.size.value,stock:+f.stock.value,min:+f.min.value,price:Math.max(0,+f.price.value||0)};
   if(i.kind==='EPI'){n.cat=f.cat.value;n.unit=f.unit.value;n.ca=f.ca.value.trim()}
-  await saveItem(n);toast('Item atualizado!');show(backTo);
+  await saveItem(n);
+  if(f.pall&&f.pall.checked){const nm=String(n.name).trim().toLowerCase();for(const x of items.filter(y=>y.id!==n.id&&y.kind===n.kind&&String(y.name).trim().toLowerCase()===nm))await saveItem({...x,price:n.price})}
+  toast('Item atualizado!');show(backTo);
 });
 
 /* ---------- formulários ---------- */
@@ -424,21 +563,27 @@ const optList=(a,first)=>(first?`<option value="">${first}</option>`:'')+a.map(x
 $$('.sz').forEach(s=>s.innerHTML=optList(SIZES,s.dataset.opt?'— Não se aplica —':'Selecione…'));
 $('#cats').innerHTML=optList(CATS,'Selecione…');$('#units').innerHTML=optList(UNITS,'Selecione…');
 $('#fM').date.value=today();addLine();
-function tipo(){const s=$('#fM').type.value==='Saída';$('#lc').hidden=!s;$('#fM').colab.required=s;if(!s)$('#fM').colab.value=''}
-$('#fM').type.addEventListener('change',tipo);tipo();
+$('#fM').setor.innerHTML=optList(SETORES,'Selecione…');$('#fM').motivo.innerHTML=optList(MOTIVOS,'Selecione…');$('#fM').oper.innerHTML=optList(OPERS,'Selecione…');
+$('#hfs').innerHTML=optList(SETORES,'Todos os setores');$('#hfo').innerHTML=optList(OPERS,'Todas as operações');
+function operVis(){const f=$('#fM'),v=f.type.value==='Saída'&&f.setor.value&&!NOOP.includes(f.setor.value);$('#lop').hidden=!v;f.oper.required=!!v;if(!v)f.oper.value=''}
+function tipo(){const f=$('#fM'),s=f.type.value==='Saída';['#lc','#ls','#lmo'].forEach(x=>$(x).hidden=!s);f.colab.required=s;f.setor.required=s;f.motivo.required=s;if(!s){f.colab.value='';f.setor.value='';f.motivo.value=''}operVis()}
+$('#fM').type.addEventListener('change',tipo);$('#fM').setor.addEventListener('change',operVis);tipo();
+$('#lines').addEventListener('input',updCost);$('#lines').addEventListener('change',updCost);
+['#hfs','#hfo','#hfk'].forEach(x=>$(x).addEventListener('change',()=>{hLim=150;render()}));
+$('#fm').addEventListener('change',renderFin);
 ['#qe','#qu','#qh','#oe','#ou'].forEach(s=>$(s).addEventListener('input',render));
 
 function dup(kind,code,size){return items.some(i=>i.kind===kind&&i.code.toLowerCase()===code.toLowerCase()&&(i.size||'')===(size||''))}
 $('#fU').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,code=f.code.value.trim();
   if(dup('Uniforme',code,f.size.value))return toast('Já existe uniforme com esse código e tamanho.');
-  await saveItem({id:uid(),kind:'Uniforme',code,name:f.name.value.trim(),size:f.size.value,stock:+f.stock.value,min:+f.min.value});
+  await saveItem({id:uid(),kind:'Uniforme',code,name:f.name.value.trim(),size:f.size.value,stock:+f.stock.value,min:+f.min.value,price:Math.max(0,+f.price.value||0)});
   f.reset();toast('Uniforme cadastrado!');show('uni');
 });
 $('#fE').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,code=f.code.value.trim();
   if(dup('EPI',code,f.size.value))return toast('Já existe EPI com esse código e tamanho.');
-  await saveItem({id:uid(),kind:'EPI',code,name:f.name.value.trim(),cat:f.cat.value,unit:f.unit.value,size:f.size.value,ca:f.ca.value.trim(),stock:+f.stock.value,min:+f.min.value});
+  await saveItem({id:uid(),kind:'EPI',code,name:f.name.value.trim(),cat:f.cat.value,unit:f.unit.value,size:f.size.value,ca:f.ca.value.trim(),stock:+f.stock.value,min:+f.min.value,price:Math.max(0,+f.price.value||0)});
   f.reset();toast('EPI cadastrado!');show('epi');
 });
 $('#fM').addEventListener('submit',async e=>{
@@ -446,11 +591,13 @@ $('#fM').addEventListener('submit',async e=>{
   const ls=$$('#lines .ln').map(l=>({id:l.querySelector('.mi').value,q:Math.floor(+l.querySelector('.mq').value)}));
   if(ls.some(l=>!l.id))return toast('Selecione o item em todas as linhas.');
   if(ls.some(l=>!(l.q>=1)))return toast('Informe uma quantidade válida em todas as linhas.');
+  if(saida){if(!f.setor.value)return toast('Selecione o setor.');if(!f.motivo.value)return toast('Selecione o motivo da orientação.');if(!NOOP.includes(f.setor.value)&&!f.oper.value)return toast('Selecione a operação.')}
+  const ex=saida?{setor:f.setor.value,motivo:f.motivo.value,oper:NOOP.includes(f.setor.value)?'':f.oper.value}:{setor:'',motivo:'',oper:''};
   const tot={};ls.forEach(l=>tot[l.id]=(tot[l.id]||0)+l.q);
   if(saida)for(const id in tot){const it=items.find(i=>i.id===id);if(!it||tot[id]>it.stock)return toast('Saída maior que o estoque de '+(it?full(it):'item')+' ('+(it?it.stock:0)+').')}
   const cur={};items.forEach(i=>cur[i.id]=i);const ts=Date.now();let k=0;
-  for(const l of ls){const it=cur[l.id];if(!it)continue;cur[l.id]=await addMove({id:uid(),ts:ts+k++,date:f.date.value,type:f.type.value,itemId:it.id,name:full(it),qty:l.q,who:f.who.value.trim(),colab:saida?f.colab.value.trim():''},it)}
-  const w=f.who.value;$('#lines').innerHTML='';addLine();f.colab.value='';f.who.value=w;
+  for(const l of ls){const it=cur[l.id];if(!it)continue;cur[l.id]=await addMove({id:uid(),ts:ts+k++,date:f.date.value,type:f.type.value,itemId:it.id,name:full(it),qty:l.q,who:f.who.value.trim(),colab:saida?f.colab.value.trim():'',kind:it.kind,unit:+it.price||0,...ex},it)}
+  const w=f.who.value;$('#lines').innerHTML='';addLine();f.colab.value='';f.setor.value='';f.motivo.value='';f.oper.value='';operVis();updCost();f.who.value=w;
   toast(ls.length>1?'Movimentação registrada ('+ls.length+' itens)!':'Movimentação registrada!');
 });
 
