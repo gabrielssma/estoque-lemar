@@ -145,7 +145,7 @@ tr.tot td{font-weight:800;border-top:2px solid var(--bd)}tr.hl td{background:var
     <label>Responsável pelo lançamento<input name="who" required></label>
     <label id="lc" hidden>Nome do Colaborador<input name="colab"></label>
     <label id="ls" hidden>Setor<select name="setor"></select></label>
-    <label id="lmo" hidden>Motivo da orientação<select name="motivo"></select></label>
+    <label id="lmo" hidden>Motivo da Movimentação<select name="motivo"></select></label>
     <label id="lop" hidden>Operação<select name="oper"></select></label>
     <div class="lines" id="lines"></div>
     <div class="act"><button class="btn g" type="button" id="addl"><i class="ic" data-i="plus"></i>Adicionar item</button></div>
@@ -370,7 +370,7 @@ function openEditMove(id){
   <label>Responsável pelo lançamento<input name="who" value="${esc(m.who)}" required></label>
   <label id="lc2" ${sa?'':'hidden'}>Nome do Colaborador<input name="colab" value="${esc(m.colab||'')}"></label>
   <label id="ls2" hidden>Setor<select name="setor">${selO(SETORES,m.setor,'Selecione…')}</select></label>
-  <label id="lm2" hidden>Motivo da orientação<select name="motivo">${selO(MOTIVOS,m.motivo,'Selecione…')}</select></label>
+  <label id="lm2" hidden>Motivo da Movimentação<select name="motivo">${selO(MOTIVOS,m.motivo,'Selecione…')}</select></label>
   <label id="lo2" hidden>Operação<select name="oper">${selO(OPERS,m.oper,'Selecione…')}</select></label>
   <div class="act"><button class="btn" type="submit">Salvar alterações</button><button class="btn g" type="button" data-cancelm="1">Cancelar</button></div>`;
   syncEM();show('editm');
@@ -381,7 +381,7 @@ $('#fE2').addEventListener('submit',async e=>{
   if(!m||!db)return show('mov');
   const q=Math.floor(+f.qty.value),tp=f.type.value,newId=f.item.value,sa=tp==='Saída';
   if(!(q>=1))return toast('Informe uma quantidade válida.');
-  if(sa){if(!f.setor.value)return toast('Selecione o setor.');if(!f.motivo.value)return toast('Selecione o motivo da orientação.');if(!NOOP.includes(f.setor.value)&&!f.oper.value)return toast('Selecione a operação.')}
+  if(sa){if(!f.setor.value)return toast('Selecione o setor.');if(!f.motivo.value)return toast('Selecione o motivo da movimentação.');if(!NOOP.includes(f.setor.value)&&!f.oper.value)return toast('Selecione a operação.')}
   const eff=(t,n)=>t==='Entrada'?n:-n,oldIt=items.find(i=>i.id===m.itemId),newIt=items.find(i=>i.id===newId),ch={};
   if(oldIt)ch[oldIt.id]=(ch[oldIt.id]||0)-eff(m.type,m.qty);
   if(newIt)ch[newIt.id]=(ch[newIt.id]||0)+eff(tp,q);
@@ -524,7 +524,7 @@ function doExport(k){
     if(a&&b&&a>b)return toast('A data inicial é maior que a final.');
     const L=moves.filter(m=>(!a||m.date>=a)&&(!b||m.date<=b)).sort((x,y)=>String(x.date).localeCompare(String(y.date))||x.ts-y.ts);
     if(!L.length)return toast('Nenhuma movimentação no período.');
-    saveX('movimentacoes_'+(a||'inicio')+'_a_'+(b||d),[['Movimentações',[['Data','Tipo','Categoria','Item','Quantidade','Saldo após','Setor','Motivo da orientação','Operação','Valor unitário (R$)','Custo (R$)','Responsável','Colaborador'],...L.map(m=>[br(m.date),m.type,mKind(m),m.name,m.qty,m.after??'',m.setor||'',m.motivo||'',m.oper||'',r2(mUnit(m)),r2(mCost(m)),m.who,m.colab||''])]]]);
+    saveX('movimentacoes_'+(a||'inicio')+'_a_'+(b||d),[['Movimentações',[['Data','Tipo','Categoria','Item','Quantidade','Saldo após','Setor','Motivo da Movimentação','Operação','Valor unitário (R$)','Custo (R$)','Responsável','Colaborador'],...L.map(m=>[br(m.date),m.type,mKind(m),m.name,m.qty,m.after??'',m.setor||'',m.motivo||'',m.oper||'',r2(mUnit(m)),r2(mCost(m)),m.who,m.colab||''])]]]);
   }else if(k==='fin'){
     doFinExport();
   }else{
@@ -591,7 +591,7 @@ $('#fM').addEventListener('submit',async e=>{
   const ls=$$('#lines .ln').map(l=>({id:l.querySelector('.mi').value,q:Math.floor(+l.querySelector('.mq').value)}));
   if(ls.some(l=>!l.id))return toast('Selecione o item em todas as linhas.');
   if(ls.some(l=>!(l.q>=1)))return toast('Informe uma quantidade válida em todas as linhas.');
-  if(saida){if(!f.setor.value)return toast('Selecione o setor.');if(!f.motivo.value)return toast('Selecione o motivo da orientação.');if(!NOOP.includes(f.setor.value)&&!f.oper.value)return toast('Selecione a operação.')}
+  if(saida){if(!f.setor.value)return toast('Selecione o setor.');if(!f.motivo.value)return toast('Selecione o motivo da movimentação.');if(!NOOP.includes(f.setor.value)&&!f.oper.value)return toast('Selecione a operação.')}
   const ex=saida?{setor:f.setor.value,motivo:f.motivo.value,oper:NOOP.includes(f.setor.value)?'':f.oper.value}:{setor:'',motivo:'',oper:''};
   const tot={};ls.forEach(l=>tot[l.id]=(tot[l.id]||0)+l.q);
   if(saida)for(const id in tot){const it=items.find(i=>i.id===id);if(!it||tot[id]>it.stock)return toast('Saída maior que o estoque de '+(it?full(it):'item')+' ('+(it?it.stock:0)+').')}
