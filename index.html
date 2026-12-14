@@ -201,14 +201,15 @@ tr.dt td{background:var(--in);white-space:normal}
 <section id="v-ped">
   <h2>Controle de Pedidos</h2>
   <div class="act" style="margin-bottom:14px"><button class="btn" id="pbtn" type="button"><i class="ic" data-i="plus"></i>Registrar pedido</button></div>
-  <div class="card fc" id="pf" hidden><h3>Registrar pedido</h3>
+  <div class="card fc" id="pf" hidden><h3 id="pft">Registrar pedido</h3>
     <form id="fP">
       <label>Tipo do pedido<select name="kind" required><option value="Uniforme">Uniformes</option><option value="EPI">EPIs</option></select></label>
+      <label>Número do pedido <span class="hint">(o mesmo que sobe para o setor de compras)</span><input name="num" required maxlength="20" autocomplete="off" placeholder="Digite o número do pedido"></label>
       <label>Data do pedido<input name="date" type="date" required></label>
       <div class="lines" id="plines"></div>
       <div class="act"><button class="btn g" type="button" id="paddl"><i class="ic" data-i="plus"></i>Adicionar item</button></div>
       <div class="hint" style="grid-column:1/-1;font-size:15px">Valor total do pedido: <b id="ptot" style="color:var(--tx)">R$ 0,00</b></div>
-      <div class="act"><button class="btn" type="submit">Salvar pedido</button><button class="btn g" type="button" id="pcancel">Cancelar</button></div>
+      <div class="act"><button class="btn" type="submit" id="psb">Salvar pedido</button><button class="btn g" type="button" id="pcancel">Cancelar</button></div>
     </form></div>
   <div class="card fc"><h3>Pedidos registrados</h3><p class="hint">Dê dois cliques (ou dois toques) em um pedido para abrir os detalhes e marcar as entregas.</p><div id="plist"></div></div>
 </section>
@@ -274,7 +275,7 @@ const baseOf=n=>{const t=TIPOS.find(x=>x.name===n);return t?t.base:(n==='Entrada
 const isEnt=m=>(m.base||baseOf(m.type))==='Entrada';
 const isSaiN=n=>baseOf(n)==='Saída';
 const pd7=r=>{r=r.slice();while(r.length<7)r.push('');return r};
-let orders=[],openPed=null,lastPo={id:'',t:0},okO=true,okC=true,openMv=new Set();
+let orders=[],openPed=null,pEdit=null,lastPo={id:'',t:0},okO=true,okC=true,openMv=new Set();
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -387,7 +388,9 @@ document.addEventListener('click',e=>{
   const ca=e.target.closest('[data-cadd]');if(ca){cfgAdd(ca.dataset.cadd);return}
   const cd=e.target.closest('[data-cdel]');if(cd){cfgDel(cd);return}
   if(e.target.closest('#pbtn')){pOpen();return}
-  if(e.target.closest('#pcancel')){$('#pf').hidden=true;$('#pbtn').hidden=false;return}
+  if(e.target.closest('#pnumsv')){pRename();return}
+  if(e.target.closest('#pcancel')){$('#pf').hidden=true;$('#pbtn').hidden=false;if(pEdit){const id=pEdit;pEdit=null;pView(id)}return}
+  const pe=e.target.closest('[data-pedit]');if(pe){pEditOpen(pe.dataset.pedit);return}
   if(e.target.closest('#paddl')){pAdd();return}
   const prl=e.target.closest('.prl');if(prl){prl.closest('.pl').remove();pSync();pCalc();return}
   const po=e.target.closest('[data-po]');if(po){const t=Date.now();if(lastPo.id===po.dataset.po&&t-lastPo.t<450){lastPo={id:'',t:0};pView(po.dataset.po)}else lastPo={id:po.dataset.po,t};return}
@@ -503,13 +506,15 @@ function cfgDel(b){
 }
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
+  if(e.target.id==='pnumin'){e.preventDefault();pRename();return}
   const i=e.target.closest&&e.target.closest('[data-cin]');if(i){e.preventDefault();cfgAdd(i.dataset.cin);return}
   const po=e.target.closest&&e.target.closest('[data-po]');if(po){e.preventDefault();pView(po.dataset.po)}
 });
 
 /* ---------- controle de pedidos ---------- */
 const KL=k=>k==='EPI'?'EPIs':'Uniformes';
-const pNum=o=>'Pedido '+String(o.num||0).padStart(3,'0');
+const pNum=o=>'Pedido '+(typeof o.num==='number'?String(o.num).padStart(3,'0'):(o.num||'—'));
+const pNext=()=>String(Math.max(0,...orders.map(o=>parseInt(o.num,10)||0))+1).padStart(3,'0');
 const pTot=o=>(o.lines||[]).reduce((a,l)=>a+(+l.qty||0)*(+l.unit||0),0);
 function pSt(o){const L=o.lines||[],d=L.filter(l=>l.delivered).length;return d===0?['Não Entregue','er']:d===L.length?['Entregue','ok']:['Parcialmente Entregue','wa']}
 async function saveOrder(o){
@@ -521,9 +526,28 @@ async function removeOrder(id){
   orders=orders.filter(x=>x.id!==id);lsSet('lemar_orders',orders);renderPed();
 }
 async function pDel(id){await removeOrder(id);openPed=null;show('ped');toast('Pedido excluído.')}
+function pRename(){
+  const o=orders.find(x=>x.id===openPed);if(!o)return;const v=$('#pnumin').value.trim();
+  if(!v)return toast('Informe o número do pedido.');
+  if(orders.some(x=>x.id!==o.id&&String(x.num).toLowerCase()===v.toLowerCase()))return toast('Já existe um pedido com esse número.');
+  if(String(o.num)===v)return toast('O número não foi alterado.');
+  saveOrder({...o,num:v});toast('Número do pedido atualizado!');
+}
+function pEditOpen(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  show('ped');const f=$('#fP');f.reset();pEdit=id;
+  f.kind.value=o.kind;f.date.value=o.date;f.num.value=typeof o.num==='number'?String(o.num).padStart(3,'0'):(o.num||'');
+  $('#plines').innerHTML='';
+  (o.lines||[]).forEach(l=>{pAdd();const d=$$('#plines .pl').pop(),pi=d.querySelector('.pi');
+    if(!items.some(i=>i.id===l.itemId))pi.insertAdjacentHTML('beforeend',`<option value="${l.itemId}">${esc(l.name)} (item removido)</option>`);
+    pi.value=l.itemId;d.querySelector('.pq').value=l.qty;d.querySelector('.pu').value=l.unit});
+  pSync();pCalc();$('#pft').textContent='Editar '+pNum(o);$('#psb').textContent='Salvar alterações';$('#pf').hidden=false;$('#pbtn').hidden=true;
+  f.scrollIntoView({behavior:'smooth',block:'start'});
+}
+const pOld=id=>{const l=((orders.find(x=>x.id===pEdit)||{}).lines||[]).find(x=>x.itemId===id);return l?{id:l.itemId,code:l.code,name:l.name,size:''}:undefined};
 function pView(id){openPed=id;renderPdet();show('pdet')}
 function renderPed(){
-  const L=orders.slice().sort((a,b)=>(b.num||0)-(a.num||0));
+  const L=orders.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
   $('#plist').innerHTML=L.length?L.map(o=>{const s=pSt(o);return `<div class="po" data-po="${o.id}" tabindex="0" role="button" aria-label="Abrir ${pNum(o)}"><b>${pNum(o)}</b><span class="b">${KL(o.kind)}</span><span>${br(o.date)}</span><span class="b ${s[1]} st">${s[0]}</span></div>`}).join(''):'<div class="empty">Nenhum pedido registrado ainda.</div>';
   const sel=$('#xpd'),p=sel.value;
   sel.innerHTML=L.length?L.map(o=>`<option value="${o.id}">${pNum(o)} — ${KL(o.kind)} — ${br(o.date)}</option>`).join(''):'<option value="">Nenhum pedido registrado</option>';
@@ -534,9 +558,10 @@ function renderPdet(){
   const o=orders.find(x=>x.id===openPed);if(!o){show('ped');return}
   const s=pSt(o),n=(o.lines||[]).length,d=(o.lines||[]).filter(l=>l.delivered).length;
   $('#pdet').innerHTML=`<div class="top"><h2 style="margin:0">${pNum(o)}</h2><span class="b ${s[1]}">${s[0]}</span></div>
+  <div class="crow" style="margin-bottom:14px;align-items:flex-end"><label style="flex:1;min-width:160px">Número do pedido<input id="pnumin" maxlength="20" autocomplete="off" value="${esc(typeof o.num==='number'?String(o.num).padStart(3,'0'):(o.num||''))}"></label><button class="btn" type="button" id="pnumsv">Salvar número</button></div>
   <div class="dg" style="margin-bottom:14px"><div><span>Tipo</span><b>${KL(o.kind)}</b></div><div><span>Data do pedido</span><b>${br(o.date)}</b></div><div><span>Valor total do pedido</span><b>${brl(pTot(o))}</b></div><div><span>Itens entregues</span><b>${d} de ${n}</b></div></div>
   <div class="tw">${table([['Item'],['Qtd','r'],['Valor unit.','r'],['Subtotal','r'],['Entregue'],['Data da entrega']],(o.lines||[]).map((l,i)=>`<tr><td>${esc(l.name)}</td><td class="r">${l.qty}</td><td class="r">${brl(l.unit)}</td><td class="r"><b>${brl((+l.qty||0)*(+l.unit||0))}</b></td><td><label class="ck"><input type="checkbox" data-pdl="${i}"${l.delivered?' checked':''}> ${l.delivered?'Entregue':'Não entregue'}</label></td><td><input type="date" data-pdd="${i}" value="${esc(l.dDate||'')}"${l.delivered?'':' disabled'}></td></tr>`),'Sem itens.')}</div>
-  <div class="act" style="margin-top:14px"><button class="btn" type="button" data-ex="ped1"><i class="ic" data-i="dl"></i>Exportar Excel</button><button class="btn g" type="button" data-go="ped">Voltar</button><button class="btn s" type="button" data-delped="${o.id}">Excluir pedido</button></div>`;
+  <div class="act" style="margin-top:14px"><button class="btn" type="button" data-pedit="${o.id}">Editar pedido</button><button class="btn" type="button" data-ex="ped1"><i class="ic" data-i="dl"></i>Exportar Excel</button><button class="btn g" type="button" data-go="ped">Voltar</button><button class="btn s" type="button" data-delped="${o.id}">Excluir pedido</button></div>`;
   icons($('#pdet'));
 }
 document.addEventListener('change',e=>{
@@ -555,7 +580,7 @@ function pAdd(){
 }
 function pCalc(){let t=0;$$('#plines .pl').forEach(l=>{const q=+l.querySelector('.pq').value||0,u=+l.querySelector('.pu').value||0;l.querySelector('.ps').textContent='Subtotal: '+brl(q*u);t+=q*u});$('#ptot').textContent=brl(t)}
 function pSync(){const n=$$('#plines .pl').length;$$('#plines .prl').forEach(b=>b.hidden=n<2)}
-function pOpen(){const f=$('#fP');f.reset();f.date.value=today();$('#plines').innerHTML='';pAdd();pCalc();$('#pf').hidden=false;$('#pbtn').hidden=true;f.scrollIntoView({behavior:'smooth',block:'start'})}
+function pOpen(){const f=$('#fP');f.reset();pEdit=null;$('#pft').textContent='Registrar pedido';$('#psb').textContent='Salvar pedido';f.date.value=today();f.num.value=pNext();$('#plines').innerHTML='';pAdd();pCalc();$('#pf').hidden=false;$('#pbtn').hidden=true;f.scrollIntoView({behavior:'smooth',block:'start'})}
 $('#plines').addEventListener('input',pCalc);
 $('#plines').addEventListener('change',e=>{
   if(e.target.classList.contains('pi')){const it=items.find(i=>i.id===e.target.value),l=e.target.closest('.pl');l.querySelector('.pu').value=it?(+it.price||0):0}
@@ -564,14 +589,19 @@ $('#plines').addEventListener('change',e=>{
 $('#fP').kind.addEventListener('change',()=>{$$('#plines .pl').forEach(l=>{l.querySelector('.pi').innerHTML=pOpts($('#fP').kind.value);l.querySelector('.pu').value=0});pCalc()});
 $('#fP').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,kind=f.kind.value;
-  const L=$$('#plines .pl').map(l=>({it:items.find(i=>i.id===l.querySelector('.pi').value),q:Math.floor(+l.querySelector('.pq').value),u:+l.querySelector('.pu').value}));
+  const L=$$('#plines .pl').map(l=>({it:items.find(i=>i.id===l.querySelector('.pi').value)||pOld(l.querySelector('.pi').value),q:Math.floor(+l.querySelector('.pq').value),u:+l.querySelector('.pu').value}));
   if(!L.length||L.some(l=>!l.it))return toast('Selecione o item em todas as linhas.');
   if(L.some(l=>!(l.q>=1)))return toast('Informe uma quantidade válida em todas as linhas.');
   if(L.some(l=>!(l.u>=0)))return toast('Informe um valor unitário válido.');
   if(new Set(L.map(l=>l.it.id)).size<L.length)return toast('Há itens repetidos no pedido.');
-  const o={id:uid(),num:Math.max(0,...orders.map(x=>x.num||0))+1,kind,date:f.date.value,ts:Date.now(),lines:L.map(l=>({itemId:l.it.id,code:l.it.code,name:full(l.it),qty:l.q,unit:l.u,delivered:false,dDate:''}))};
+  const nn=f.num.value.trim();if(!nn)return toast('Informe o número do pedido.');
+  if(orders.some(x=>x.id!==pEdit&&String(x.num).toLowerCase()===nn.toLowerCase()))return toast('Já existe um pedido com esse número.');
+  const old=pEdit?orders.find(x=>x.id===pEdit):null,keep=id=>((old&&old.lines)||[]).find(x=>x.itemId===id)||{};
+  const lines=L.map(l=>{const k=keep(l.it.id);return{itemId:l.it.id,code:l.it.code,name:full(l.it),qty:l.q,unit:l.u,delivered:!!k.delivered,dDate:k.dDate||''}});
+  const o=old?{...old,num:nn,kind,date:f.date.value,lines}:{id:uid(),num:nn,kind,date:f.date.value,ts:Date.now(),lines};
   o.total=r2(pTot(o));
-  await saveOrder(o);$('#pf').hidden=true;$('#pbtn').hidden=false;toast('Pedido registrado!');
+  await saveOrder(o);$('#pf').hidden=true;$('#pbtn').hidden=false;
+  if(old){pEdit=null;pView(o.id);toast('Pedido atualizado!')}else toast('Pedido registrado!');
 });
 function doPedExport(id){
   const o=orders.find(x=>x.id===id);if(!o)return toast('Selecione um pedido.');
@@ -580,7 +610,7 @@ function doPedExport(id){
     ['Código','Item','Quantidade','Valor unitário (R$)','Subtotal (R$)','Entregue','Data da entrega'],
     ...L.map(l=>[l.code||'',l.name,l.qty,r2(l.unit),r2((+l.qty||0)*(+l.unit||0)),l.delivered?'Sim':'Não',l.delivered?br(l.dDate):'']),
     pd7(['','TOTAL','','',r2(pTot(o))])];
-  saveX('pedido_'+String(o.num||0).padStart(3,'0')+'_'+o.date,[[pNum(o),R]]);
+  saveX('pedido_'+String(o.num||0).replace(/[^\w-]+/g,'_')+'_'+o.date,[[pNum(o).replace(/[:\\\/?*\[\]]/g,'-').slice(0,31),R]]);
 }
 
 /* ---------- financeiro ---------- */
